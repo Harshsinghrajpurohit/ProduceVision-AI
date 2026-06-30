@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-lg-9">
+        
+        <!-- Welcome Card -->
+        <div class="glass-card mb-4">
+            <h1 class="fw-bold mb-3 gradient-text">ProduceVision AI Platform v2.0</h1>
+            <p class="hero-subtitle mb-0">
+                ProduceVision AI v2.0 is an intelligent computer vision and deep learning platform built to automate quality control checks for fresh agricultural products. Designed for sorting pipelines, distribution centers, and smart-supermarket checkouts, this platform classifies produce variety (Apples, Bananas, Oranges, and more) and determines condition (Fresh vs. Rotten) with high confidence.
+            </p>
+        </div>
+
+        <!-- Resume Integration Portfolio Card -->
+        <div class="glass-card mb-4 border-primary border-opacity-30">
+            <h3 class="fw-bold text-white mb-3"><i class="fa-solid fa-briefcase text-primary me-2"></i>Developer Resume & Portfolio Assets</h3>
+            <p class="text-secondary small mb-4">
+                Use the following pre-written professional assets for your resume, LinkedIn profile, or GitHub repository:
+            </p>
+            
+            <div class="p-3 rounded bg-dark bg-opacity-40 border border-secondary border-opacity-20 mb-4">
+                <h6 class="fw-bold text-primary mb-2">Project Title & Tech Stack</h6>
+                <p class="text-white small mb-1"><strong>Project Title:</strong> ProduceVision AI: End-to-End Deep Learning Produce Quality Assessment Platform</p>
+                <p class="text-white small mb-0"><strong>Technologies:</strong> Python, Flask, TensorFlow/Keras, OpenCV, SQLite, HTML5, CSS3, Bootstrap 5, Chart.js, ReportLab</p>
+            </div>
+
+            <div class="mb-4">
+                <h6 class="fw-bold text-white mb-2">ATS-Friendly Resume Bullet Points:</h6>
+                <ul class="text-secondary small">
+                    <li class="mb-2"><strong>Architected & deployed</strong> an end-to-end computer vision platform utilizing <strong>Flask and TensorFlow/Keras</strong> to classify produce variety and quality (Fresh vs. Rotten) with <strong>87.5% test accuracy</strong> using MobileNetV2 Transfer Learning.</li>
+                    <li class="mb-2"><strong>Engineered an advanced OpenCV preprocessing pipeline</strong> incorporating Gaussian noise reduction, color-preserving YCrCb histogram equalization, and LAB-space <strong>CLAHE local enhancement</strong> to highlight surface rot features and improve model accuracy.</li>
+                    <li class="mb-2"><strong>Integrated a persistent SQLite audit database</strong> to log prediction metrics, resolution data, and class probability distributions, and developed an interactive dashboard using <strong>Chart.js</strong> to display real-time analytics.</li>
+                    <li class="mb-2"><strong>Programmed a PDF report generator</strong> using <strong>ReportLab</strong> to build downloadable quality certificates, implementing color-coded safety recommendations based on strict confidence thresholds (High, Medium, Low).</li>
+                </ul>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-white mb-2"><i class="fa-brands fa-github me-2"></i>GitHub Repo Description</h6>
+                    <div class="p-3 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-10 text-secondary small">
+                        An end-to-end Deep Learning & Computer Vision web platform (Flask + Keras) for produce quality inspection. Features custom OpenCV enhancements, SQLite history log, interactive Chart.js analytics, and ReportLab PDF downloads.
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-white mb-2"><i class="fa-brands fa-linkedin me-2"></i>LinkedIn Project Post</h6>
+                    <div class="p-3 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-10 text-secondary small">
+                        🚀 Excited to share ProduceVision AI v2.0! A production-grade AI web platform for produce quality inspection. Built with Flask, TensorFlow/Keras, and OpenCV. Highlights: advanced color-preserving CLAHE equalization, Canny edge contouring, SQLite audit logs, Chart.js analytics, and ReportLab PDF exports. Check out my GitHub! #AI #ComputerVision #DeepLearning
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Preprocessing Steps Details -->
+        <div class="glass-card mb-4">
+            <h4 class="fw-bold text-white mb-3"><i class="fa-solid fa-sliders me-2"></i>Computer Vision Preprocessing Pipeline</h4>
+            <p class="text-secondary small">
+                Images uploaded to the platform go through a rigorous sequence of OpenCV operations to enhance quality and segment surface details:
+            </p>
+            
+            <div class="table-responsive">
+                <table class="table table-dark table-borderless table-striped mb-0 small border border-secondary border-opacity-15">
+                    <thead>
+                        <tr class="text-secondary">
+                            <th>Stage</th>
+                            <th>OpenCV Algorithm</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="fw-bold">1. Color Conversion</td>
+                            <td><code>cv2.cvtColor(BGR, RGB)</code></td>
+                            <td>Converts standard camera color space to RGB tensor array format expected by Keras.</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">2. Noise Reduction</td>
+                            <td><code>cv2.GaussianBlur()</code></td>
+                            <td>Applies a 5x5 kernel filter to smooth pixel spikes and eliminate background sensor noise.</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">3. Equalization</td>
+                            <td>YCrCb Luminance Split</td>
+                            <td>Converts image to YCrCb space, equalizes the Y channel, and splits/re-merges to preserve color hue.</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">4. Enhancement</td>
+                            <td>LAB-space <code>CLAHE</code></td>
+                            <td>Applies Contrast Limited Adaptive Histogram Equalization to amplify blemish outlines and localized rot.</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">5. Edge Detection</td>
+                            <td><code>cv2.Canny()</code></td>
+                            <td>Traces outer boundary gradients to detect major structural variations and irregularities.</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">6. Contours Tracing</td>
+                            <td><code>cv2.findContours()</code></td>
+                            <td>Counts distinct shapes and renders a green outline representing fruit boundaries.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+    </div>
+</div>
+{% endblock %}

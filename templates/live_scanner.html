@@ -1,0 +1,474 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .scanner-viewport-container {
+        position: relative;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 2px solid var(--card-border);
+        background-color: #0b0c11;
+        aspect-ratio: 4/3;
+        width: 100%;
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+    }
+    #scannerVideo {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1); /* Mirror view for natural interaction */
+    }
+    /* Animated Laser line */
+    .scanner-laser {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: linear-gradient(90deg, rgba(239,68,68,0) 0%, rgba(239,68,68,0.8) 50%, rgba(239,68,68,0) 100%);
+        box-shadow: 0 0 10px #ef4444;
+        z-index: 10;
+        pointer-events: none;
+        animation: laserScan 3s infinite linear;
+        display: none;
+    }
+    @keyframes laserScan {
+        0% { top: 0%; }
+        50% { top: 100%; }
+        100% { top: 0%; }
+    }
+    /* Targeting Corners HUD */
+    .scanner-target-corners {
+        position: absolute;
+        top: 20px;
+        bottom: 20px;
+        left: 20px;
+        right: 20px;
+        border: 1px dashed rgba(255, 255, 255, 0.15);
+        pointer-events: none;
+        z-index: 5;
+    }
+    .scanner-target-corners::before, .scanner-target-corners::after,
+    .scanner-target-corners > span::before, .scanner-target-corners > span::after {
+        content: '';
+        position: absolute;
+        width: 25px;
+        height: 25px;
+        border-color: var(--primary-color);
+        border-style: solid;
+        pointer-events: none;
+    }
+    /* Top Left */
+    .scanner-target-corners::before {
+        top: -2px; left: -2px; border-width: 4px 0 0 4px; border-radius: 4px 0 0 0;
+    }
+    /* Top Right */
+    .scanner-target-corners::after {
+        top: -2px; right: -2px; border-width: 4px 4px 0 0; border-radius: 0 4px 0 0;
+    }
+    /* Bottom Left */
+    .scanner-target-corners > span::before {
+        bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-radius: 0 0 0 4px;
+    }
+    /* Bottom Right */
+    .scanner-target-corners > span::after {
+        bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-radius: 0 0 4px 0;
+    }
+    .status-hud-active {
+        color: var(--success-color);
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .status-hud-inactive {
+        color: var(--text-secondary);
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--card-border);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 text-center">
+        <h1 class="display-5 fw-bold gradient-text mb-2">Live AI Webcam Scanner</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 700px;">
+            Real-time quality assessment. Hold a fresh or rotten fruit up to your laptop webcam to inspect its quality grading instantly.
+        </p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Left: Video Frame -->
+    <div class="col-lg-7 mb-4">
+        <div class="scanner-viewport-container">
+            <!-- Neon scanning overlay -->
+            <div class="scanner-laser" id="laser"></div>
+            <div class="scanner-target-corners" id="hudFrame">
+                <span></span>
+            </div>
+            
+            <video id="scannerVideo" autoplay playsinline muted></video>
+            
+            <!-- Fallback Overlay if camera is off -->
+            <div class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-dark bg-opacity-75" id="cameraOffOverlay">
+                <i class="fa-solid fa-camera-rotate mb-3 text-secondary" style="font-size: 3.5rem;"></i>
+                <h5 class="fw-bold text-white mb-2">Camera Offline</h5>
+                <button class="btn btn-primary-custom" onclick="startCamera()">
+                    <i class="fa-solid fa-power-off me-2"></i>Turn Camera On
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: AI HUD Control & Output Panel -->
+    <div class="col-lg-5 mb-4">
+        <div class="glass-card d-flex flex-column h-100">
+            <h4 class="fw-bold text-white mb-3"><i class="fa-solid fa-sliders me-2 text-primary"></i>Scanner Configuration</h4>
+            
+            <!-- Controls Grid -->
+            <div class="row g-3 mb-4">
+                <div class="col-12">
+                    <label class="text-secondary small mb-1">Select Capture Device</label>
+                    <select class="form-select form-control-custom" id="deviceSelect" onchange="switchCamera(this.value)">
+                        <option value="">Default Integrated Camera</option>
+                    </select>
+                </div>
+                
+                <div class="col-6">
+                    <label class="text-secondary small mb-1">Scanning Interval</label>
+                    <select class="form-select form-control-custom" id="intervalSelect" onchange="changeInterval(this.value)">
+                        <option value="600">Fast (600ms)</option>
+                        <option value="1000" selected>Normal (1.0s)</option>
+                        <option value="2000">Slow (2.0s)</option>
+                    </select>
+                </div>
+                
+                <div class="col-6 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="saveDbToggle" checked>
+                        <label class="form-check-label text-secondary small" for="saveDbToggle">Log to Database</label>
+                    </div>
+                </div>
+
+                <div class="col-12 d-flex gap-2">
+                    <button class="btn btn-danger w-50 py-2 d-none" id="btnStopCam" onclick="stopCamera()">
+                        <i class="fa-solid fa-video-slash me-2"></i>Stop Camera
+                    </button>
+                    <button class="btn btn-success w-50 py-2 d-none" id="btnPauseScan" onclick="toggleScanning()">
+                        <i class="fa-solid fa-pause me-2"></i>Pause Scan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Output Block -->
+            <div class="flex-grow-1 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4 class="fw-bold text-white mb-0">Analysis HUD</h4>
+                        <span class="badge rounded-pill status-hud-inactive px-3 py-2" id="scannerStatusBadge">
+                            <i class="fa-solid fa-circle-notch fa-spin me-2 d-none" id="statusSpinner"></i>
+                            <span id="statusTxt">Inactive</span>
+                        </span>
+                    </div>
+
+                    <!-- AI Result Output -->
+                    <div class="text-center py-4 bg-dark bg-opacity-40 rounded-3 border border-secondary border-opacity-10 mb-3 d-none" id="resultCard">
+                        <div class="badge-quality mx-auto mb-3 d-inline-block" id="badgeQuality">Fresh</div>
+                        <h3 class="fw-bold text-white mb-2" id="lblFruitType">Apple</h3>
+                        
+                        <div class="px-4 mb-3">
+                            <div class="d-flex justify-content-between text-secondary small mb-1">
+                                <span>Confidence</span>
+                                <span id="lblConfidence">0%</span>
+                            </div>
+                            <div class="progress-custom-bg">
+                                <div class="progress-custom-fill" id="progressConfidence" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <p class="text-secondary small px-3 mb-0" id="lblRecommendation">Analysis pending...</p>
+                    </div>
+
+                    <div class="text-center py-5 bg-dark bg-opacity-20 rounded-3 border border-secondary border-opacity-10 text-muted" id="placeholderCard">
+                        <i class="fa-solid fa-cube mb-2" style="font-size: 2.5rem;"></i>
+                        <p class="small mb-0">Start camera and position a fruit in center view</p>
+                    </div>
+                </div>
+
+                <!-- CV Telemetry Info -->
+                <div class="border-top border-secondary border-opacity-10 pt-3 mt-3 d-none" id="telemetryPanel">
+                    <div class="row text-secondary small text-center">
+                        <div class="col-4 border-end border-secondary border-opacity-20">
+                            <div class="text-muted" style="font-size: 0.75rem;">CONTOURS</div>
+                            <span class="text-white fw-bold" id="telContours">0</span>
+                        </div>
+                        <div class="col-4 border-end border-secondary border-opacity-20">
+                            <div class="text-muted" style="font-size: 0.75rem;">INFERENCE</div>
+                            <span class="text-white fw-bold" id="telLatency">0.000s</span>
+                        </div>
+                        <div class="col-4">
+                            <div class="text-muted" style="font-size: 0.75rem;">RESOLUTION</div>
+                            <span class="text-white fw-bold" id="telResolution">0x0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Canvas for frame capturing -->
+<canvas id="captureCanvas" style="display: none;"></canvas>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const video = document.getElementById('scannerVideo');
+    const canvas = document.getElementById('captureCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI elements
+    const laser = document.getElementById('laser');
+    const hudFrame = document.getElementById('hudFrame');
+    const cameraOffOverlay = document.getElementById('cameraOffOverlay');
+    const deviceSelect = document.getElementById('deviceSelect');
+    const saveDbToggle = document.getElementById('saveDbToggle');
+    const btnStopCam = document.getElementById('btnStopCam');
+    const btnPauseScan = document.getElementById('btnPauseScan');
+    
+    const scannerStatusBadge = document.getElementById('scannerStatusBadge');
+    const statusSpinner = document.getElementById('statusSpinner');
+    const statusTxt = document.getElementById('statusTxt');
+    
+    const resultCard = document.getElementById('resultCard');
+    const placeholderCard = document.getElementById('placeholderCard');
+    const badgeQuality = document.getElementById('badgeQuality');
+    const lblFruitType = document.getElementById('lblFruitType');
+    const lblConfidence = document.getElementById('lblConfidence');
+    const progressConfidence = document.getElementById('progressConfidence');
+    const lblRecommendation = document.getElementById('lblRecommendation');
+    
+    const telemetryPanel = document.getElementById('telemetryPanel');
+    const telContours = document.getElementById('telContours');
+    const telLatency = document.getElementById('telLatency');
+    const telResolution = document.getElementById('telResolution');
+
+    let stream = null;
+    let scanIntervalId = null;
+    let isScanning = false;
+    let scanDelay = 1000; // default 1s
+
+    // Populate camera list on page load
+    navigator.mediaDevices.enumerateDevices()
+        .then(devices => {
+            const videoDevices = devices.filter(device => device.kind === 'videoinput');
+            deviceSelect.innerHTML = '';
+            
+            if (videoDevices.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = "";
+                opt.text = "No cameras detected";
+                deviceSelect.appendChild(opt);
+                return;
+            }
+
+            videoDevices.forEach((device, index) => {
+                const option = document.createElement('option');
+                option.value = device.deviceId;
+                option.text = device.label || `Camera ${index + 1}`;
+                deviceSelect.appendChild(option);
+            });
+        })
+        .catch(err => {
+            console.error("Failed to list cameras:", err);
+        });
+
+    function startCamera() {
+        if (stream) return;
+
+        const deviceId = deviceSelect.value;
+        const constraints = {
+            video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "environment" }
+        };
+
+        navigator.mediaDevices.getUserMedia(constraints)
+            .then(mediaStream => {
+                stream = mediaStream;
+                video.srcObject = mediaStream;
+                
+                // Hide offline overlay, show Stop/Pause controls
+                cameraOffOverlay.classList.add('d-none');
+                btnStopCam.classList.remove('d-none');
+                btnPauseScan.classList.remove('d-none');
+                
+                // Start scanner operation
+                laser.style.display = 'block';
+                isScanning = true;
+                setScanningState(true);
+                startScanningLoop();
+            })
+            .catch(err => {
+                alert("Camera access denied or device unavailable.");
+                console.error("Camera error:", err);
+            });
+    }
+
+    function stopCamera() {
+        if (!stream) return;
+
+        // Stop video streams
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.srcObject = null;
+
+        // Stop interval
+        stopScanningLoop();
+
+        // Restore UI state
+        cameraOffOverlay.classList.remove('d-none');
+        btnStopCam.classList.add('d-none');
+        btnPauseScan.classList.add('d-none');
+        laser.style.display = 'none';
+        isScanning = false;
+        
+        setScanningState(false);
+        placeholderCard.classList.remove('d-none');
+        resultCard.classList.add('d-none');
+        telemetryPanel.classList.add('d-none');
+    }
+
+    function toggleScanning() {
+        isScanning = !isScanning;
+        if (isScanning) {
+            btnPauseScan.innerHTML = `<i class="fa-solid fa-pause me-2"></i>Pause Scan`;
+            btnPauseScan.className = 'btn btn-success w-50 py-2';
+            laser.style.display = 'block';
+            setScanningState(true);
+            startScanningLoop();
+        } else {
+            btnPauseScan.innerHTML = `<i class="fa-solid fa-play me-2"></i>Resume Scan`;
+            btnPauseScan.className = 'btn btn-primary-custom w-50 py-2';
+            laser.style.display = 'none';
+            setScanningState(false, "Paused");
+            stopScanningLoop();
+        }
+    }
+
+    function switchCamera(deviceId) {
+        if (stream) {
+            stopCamera();
+            // Tiny delay to let browser close camera
+            setTimeout(() => {
+                startCamera();
+            }, 300);
+        }
+    }
+
+    function changeInterval(val) {
+        scanDelay = parseInt(val);
+        if (stream && isScanning) {
+            stopScanningLoop();
+            startScanningLoop();
+        }
+    }
+
+    function setScanningState(active, label = null) {
+        if (active) {
+            scannerStatusBadge.className = 'badge rounded-pill status-hud-active px-3 py-2';
+            statusSpinner.classList.remove('d-none');
+            statusTxt.innerText = label || "Scanning Active";
+            hudFrame.style.borderColor = "var(--success-color)";
+        } else {
+            scannerStatusBadge.className = 'badge rounded-pill status-hud-inactive px-3 py-2';
+            statusSpinner.classList.add('d-none');
+            statusTxt.innerText = label || "Inactive";
+            hudFrame.style.borderColor = "rgba(255, 255, 255, 0.15)";
+        }
+    }
+
+    function startScanningLoop() {
+        stopScanningLoop();
+        scanIntervalId = setInterval(captureFrameAndPredict, scanDelay);
+    }
+
+    function stopScanningLoop() {
+        if (scanIntervalId) {
+            clearInterval(scanIntervalId);
+            scanIntervalId = null;
+        }
+    }
+
+    function captureFrameAndPredict() {
+        if (!stream || !isScanning) return;
+
+        // Set dimensions (cap width to 640 for faster upload and prediction)
+        canvas.width = 640;
+        canvas.height = 480;
+
+        // Draw video frame to hidden canvas
+        // video is flipped horizontally, so mirror draw it back to normal
+        ctx.save();
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        // Convert canvas to blob
+        canvas.toBlob(blob => {
+            if (!blob) return;
+
+            const formData = new FormData();
+            formData.append('file', blob, 'webcam_frame.jpg');
+            formData.append('save_db', saveDbToggle.checked ? 'true' : 'false');
+
+            fetch('/api/predict', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    displayResult(data);
+                } else {
+                    console.warn("Prediction failed:", data.error);
+                }
+            })
+            .catch(err => {
+                console.error("Scanner API Error:", err);
+            });
+        }, 'image/jpeg', 0.85);
+    }
+
+    function displayResult(data) {
+        // Toggle view
+        placeholderCard.classList.add('d-none');
+        resultCard.classList.remove('d-none');
+        telemetryPanel.classList.remove('d-none');
+
+        // Quality setup
+        badgeQuality.innerText = data.quality.toUpperCase();
+        if (data.quality === 'Fresh') {
+            badgeQuality.className = 'badge-quality badge-fresh mx-auto mb-3 d-inline-block';
+            progressConfidence.className = 'progress-custom-fill bg-success';
+        } else if (data.quality === 'N/A') {
+            badgeQuality.className = 'badge-quality bg-secondary text-white mx-auto mb-3 d-inline-block border border-secondary border-opacity-20';
+            progressConfidence.className = 'progress-custom-fill bg-secondary';
+        } else {
+            badgeQuality.className = 'badge-quality badge-rotten mx-auto mb-3 d-inline-block';
+            progressConfidence.className = 'progress-custom-fill bg-danger';
+        }
+
+        // Labels
+        lblFruitType.innerText = data.fruit_name;
+        const confPct = (data.confidence * 100).toFixed(1);
+        lblConfidence.innerText = `${confPct}%`;
+        progressConfidence.style.width = `${confPct}%`;
+        lblRecommendation.innerText = data.recommendation;
+
+        // Telemetry details
+        telContours.innerText = data.probabilities ? Object.values(data.probabilities).length : 6;
+        telLatency.innerText = `${data.prediction_time.toFixed(3)}s`;
+        telResolution.innerText = data.resolution;
+    }
+</script>
+{% endblock %}

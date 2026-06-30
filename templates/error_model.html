@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-8 col-lg-6">
+        <div class="glass-card text-center border-warning border-opacity-50">
+            <div class="text-warning mb-3" style="font-size: 4rem;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            
+            <h2 class="fw-bold mb-3 text-white">AI Classifier Offline</h2>
+            
+            <p class="text-secondary small mb-4">
+                The trained deep learning model file (<code>saved_models/fruit_quality_model.keras</code>) was not found. Before executing produce assessments, the model must be trained.
+            </p>
+            
+            <div class="text-start bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded p-3 mb-4">
+                <h6 class="fw-bold text-white mb-2"><i class="fa-solid fa-terminal me-2"></i>How to Train the Model:</h6>
+                <p class="text-secondary small mb-2">
+                    Open your command prompt or terminal inside the project directory and run the training pipeline:
+                </p>
+                <code class="d-block bg-black p-2 rounded text-info small mb-2">python train.py</code>
+                <p class="text-secondary small mb-0">
+                    The script will download or generate a dataset, configure splits, execute MobileNetV2 transfer learning, evaluate performance, and save the model under the <code>saved_models/</code> directory.
+                </p>
+            </div>
+            
+            <div class="d-grid gap-2">
+                <a href="{{ url_for('index') }}" class="btn btn-primary-custom">
+                    <i class="fa-solid fa-house me-2"></i>Go back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

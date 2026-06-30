@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+
+# Project specific exclusions
+dataset/
+models/*.h5
+models/*.keras
+static/uploads/
+static/preprocess_vis/
+reports/*.pdf
+*.db
+
+# IDE settings
+.vscode/
+.idea/

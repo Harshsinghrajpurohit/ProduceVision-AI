@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="glass-card">
+            <h2 class="fw-bold mb-2 text-center text-white">Produce Assessment</h2>
+            <p class="text-secondary text-center small mb-4">
+                Select an image of an Apple, Banana, or Orange to analyze its quality.
+            </p>
+
+            <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data">
+                <!-- Dropzone Area -->
+                <div class="upload-dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-1">Drag & Drop Image Here</h5>
+                    <p class="text-secondary small mb-3">or click to browse local files</p>
+                    <span class="text-muted small">Supports JPG, JPEG, PNG (Max 16MB)</span>
+                    
+                    <!-- Hidden Real Input -->
+                    <input type="file" id="fileInput" name="file" accept=".png, .jpg, .jpeg" style="display: none;" onchange="previewImage(this)">
+                </div>
+
+                <!-- Client-side Live Preview -->
+                <div class="preview-container" id="previewBox">
+                    <img src="" id="previewImg" class="preview-image" alt="Uploaded Image Preview">
+                    <div class="bg-dark p-2 text-center border-top border-secondary border-opacity-20">
+                        <span class="text-muted small" id="previewFilename"></span>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-primary-custom btn-lg" id="submitBtn" disabled>
+                        <i class="fa-solid fa-magnifying-glass-chart me-2"></i>Assess Quality & Save
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const previewBox = document.getElementById('previewBox');
+    const previewImg = document.getElementById('previewImg');
+    const previewFilename = document.getElementById('previewFilename');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // Drag and Drop Event Listeners
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = "var(--accent-color)";
+            dropzone.style.background = "rgba(139, 92, 246, 0.05)";
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = "rgba(255, 255, 255, 0.15)";
+            dropzone.style.background = "rgba(255, 255, 255, 0.01)";
+        }, false);
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            previewImage(fileInput);
+        }
+    });
+
+    // Preview Image Function
+    function previewImage(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                previewImg.src = e.target.result;
+                previewBox.style.display = 'block';
+                previewFilename.innerText = file.name + ' (' + formatBytes(file.size) + ')';
+                
+                // Enable submission button
+                submitBtn.disabled = false;
+            }
+            
+            reader.readAsDataURL(file);
+        }
+    }
+
+    // Helper to format file sizes
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+</script>
+{% endblock %}

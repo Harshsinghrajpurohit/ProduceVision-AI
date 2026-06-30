@@ -1,0 +1,399 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .endpoint-card {
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--card-border);
+        background: rgba(15, 17, 28, 0.4);
+        margin-bottom: 2rem;
+    }
+    .endpoint-header {
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        border-bottom: 1px solid var(--card-border);
+    }
+    .method-badge {
+        font-weight: 800;
+        font-size: 0.85rem;
+        padding: 0.35rem 0.8rem;
+        border-radius: 6px;
+        text-transform: uppercase;
+    }
+    .method-post {
+        background-color: rgba(16, 185, 129, 0.15);
+        color: #10b981;
+        border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .method-get {
+        background-color: rgba(59, 130, 246, 0.15);
+        color: #3b82f6;
+        border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .endpoint-path {
+        font-family: 'Courier New', Courier, monospace;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-size: 1.1rem;
+    }
+    .param-table th {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--card-border);
+        padding: 0.5rem 1rem;
+    }
+    .param-table td {
+        font-size: 0.9rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .code-tabs {
+        border-bottom: 1px solid var(--card-border);
+        background: rgba(15, 17, 28, 0.2);
+    }
+    .code-tabs .nav-link {
+        border: none !important;
+        color: var(--text-secondary) !important;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 0.75rem 1.25rem;
+        margin: 0;
+        border-radius: 0;
+    }
+    .code-tabs .nav-link.active {
+        color: var(--primary-color) !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border-bottom: 2px solid var(--primary-color) !important;
+    }
+    .code-block-container {
+        position: relative;
+    }
+    .copy-btn {
+        position: absolute;
+        top: 10px;
+        right: 15px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--card-border);
+        color: var(--text-secondary);
+        border-radius: 6px;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+        transition: all 0.2s ease;
+    }
+    .copy-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+    }
+    .code-pre {
+        margin: 0;
+        padding: 1.5rem;
+        background-color: #0b0c11;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 0.85rem;
+        color: #e2e8f0;
+        max-height: 350px;
+        overflow-y: auto;
+        border-radius: 0 0 12px 12px;
+    }
+    .json-key { color: #f43f5e; }
+    .json-string { color: #10b981; }
+    .json-number { color: #3b82f6; }
+    .json-boolean { color: #f59e0b; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-5">
+    <div class="col-12 text-center">
+        <h1 class="display-5 fw-bold gradient-text mb-3">API Documentation Playground</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 700px;">
+            Integrate ProduceVision AI's image classification and computer vision capabilities into your industrial pipelines, mobile apps, or sorting systems.
+        </p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Left: Endpoint Docs -->
+    <div class="col-xl-7 col-lg-6 mb-4">
+        <h3 class="fw-bold mb-4 text-white"><i class="fa-solid fa-book me-2 text-primary"></i>API Endpoints Reference</h3>
+
+        <!-- POST /api/predict -->
+        <div class="endpoint-card">
+            <div class="endpoint-header">
+                <span class="method-badge method-post">POST</span>
+                <span class="endpoint-path">/api/predict</span>
+            </div>
+            <div class="p-4 border-bottom border-secondary border-opacity-10">
+                <h6 class="fw-bold text-white mb-2">Assess Produce Quality</h6>
+                <p class="text-secondary small mb-4">
+                    Submits an image to the ProduceVision AI vision-ML pipeline. Performs image enhancements, contour mapping, runs model prediction, logs result to the database, and yields a detailed classification object.
+                </p>
+
+                <h6 class="fw-bold text-white mb-2">Request Body (multipart/form-data)</h6>
+                <table class="table param-table table-dark table-borderless bg-transparent w-100">
+                    <thead>
+                        <tr>
+                            <th>Parameter</th>
+                            <th>Type</th>
+                            <th>Required</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-white fw-semibold">file</td>
+                            <td class="text-secondary font-monospace">file</td>
+                            <td class="text-danger fw-bold">Yes</td>
+                            <td class="text-secondary">The produce image to assess (JPG, JPEG, or PNG). Max file size limit: 16MB.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Code Generation Tabs -->
+            <div class="code-tabs">
+                <ul class="nav nav-tabs border-0" id="postCodeTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="post-curl-tab" data-bs-toggle="tab" data-bs-target="#post-curl" type="button" role="tab">cURL</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="post-python-tab" data-bs-toggle="tab" data-bs-target="#post-python" type="button" role="tab">Python</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="post-js-tab" data-bs-toggle="tab" data-bs-target="#post-js" type="button" role="tab">JavaScript</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="tab-content code-block-container">
+                <button class="copy-btn btn" onclick="copyCode('post-pre')"><i class="fa-regular fa-copy me-1"></i>Copy</button>
+                
+                <div class="tab-pane fade show active" id="post-curl" role="tabpanel">
+                    <pre class="code-pre" id="post-curl-code"><code id="post-pre">curl -X POST -F "file=@/path/to/fruit.jpg" http://127.0.0.1:5000/api/predict</code></pre>
+                </div>
+                <div class="tab-pane fade" id="post-python" role="tabpanel">
+                    <pre class="code-pre"><code>import requests
+
+url = "http://127.0.0.1:5000/api/predict"
+files = {'file': open('fruit.jpg', 'rb')}
+
+response = requests.post(url, files=files)
+print(response.json())</code></pre>
+                </div>
+                <div class="tab-pane fade" id="post-js" role="tabpanel">
+                    <pre class="code-pre"><code>const formData = new FormData();
+formData.append("file", fileInputElement.files[0]);
+
+fetch("http://127.0.0.1:5000/api/predict", {
+    method: "POST",
+    body: formData
+})
+.then(response => response.json())
+.then(data => console.log(data))
+.catch(error => console.error("Error:", error));</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- GET /api/stats -->
+        <div class="endpoint-card">
+            <div class="endpoint-header">
+                <span class="method-badge method-get">GET</span>
+                <span class="endpoint-path">/api/stats</span>
+            </div>
+            <div class="p-4 border-bottom border-secondary border-opacity-10">
+                <h6 class="fw-bold text-white mb-2">Retrieve Sorting Analytics</h6>
+                <p class="text-secondary small mb-3">
+                    Retrieves aggregated inspection database analytics including total items sorted, fresh/rotten split percentages, average neural model confidence levels, and class distributions.
+                </p>
+            </div>
+
+            <!-- Code Generation Tabs -->
+            <div class="code-tabs">
+                <ul class="nav nav-tabs border-0" id="getCodeTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="get-curl-tab" data-bs-toggle="tab" data-bs-target="#get-curl" type="button" role="tab">cURL</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="get-python-tab" data-bs-toggle="tab" data-bs-target="#get-python" type="button" role="tab">Python</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="tab-content code-block-container">
+                <button class="copy-btn btn" onclick="copyCode('get-pre')"><i class="fa-regular fa-copy me-1"></i>Copy</button>
+                <div class="tab-pane fade show active" id="get-curl" role="tabpanel">
+                    <pre class="code-pre" id="get-curl-code"><code id="get-pre">curl http://127.0.0.1:5000/api/stats</code></pre>
+                </div>
+                <div class="tab-pane fade" id="get-python" role="tabpanel">
+                    <pre class="code-pre"><code>import requests
+
+response = requests.get("http://127.0.0.1:5000/api/stats")
+print(response.json())</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Interactive Sandbox -->
+    <div class="col-xl-5 col-lg-6 mb-4">
+        <div class="glass-card h-100 d-flex flex-column">
+            <h3 class="fw-bold mb-4 text-white"><i class="fa-solid fa-flask-vial me-2 text-accent"></i>Interactive Sandbox</h3>
+            <p class="text-secondary small mb-4">
+                Execute a live API test. Upload an image below to execute the `/api/predict` pipeline and inspect the actual JSON response payload.
+            </p>
+
+            <form id="sandboxForm" onsubmit="executeApiTest(event)">
+                <div class="upload-dropzone py-4 mb-3" id="sandboxDropzone" onclick="document.getElementById('sandboxFileInput').click()">
+                    <div class="upload-icon mb-2" style="font-size: 2rem;">
+                        <i class="fa-solid fa-code"></i>
+                    </div>
+                    <h6 class="fw-bold text-white mb-1">Upload Test Image</h6>
+                    <span class="text-muted small">JPG, JPEG, PNG</span>
+                    <input type="file" id="sandboxFileInput" name="file" accept=".png, .jpg, .jpeg" style="display: none;" onchange="loadSandboxFile(this)">
+                </div>
+
+                <div class="preview-container mt-0 mb-3" id="sandboxPreviewBox">
+                    <img src="" id="sandboxPreviewImg" class="preview-image" style="max-height: 120px;" alt="Sandbox image preview">
+                    <div class="bg-dark p-1 text-center border-top border-secondary border-opacity-20">
+                        <span class="text-muted small" id="sandboxPreviewFilename" style="font-size: 0.75rem;"></span>
+                    </div>
+                </div>
+
+                <div class="d-grid mb-4">
+                    <button type="submit" class="btn btn-primary-custom" id="sandboxSubmitBtn" disabled>
+                        <i class="fa-solid fa-play me-2"></i>Send API Request
+                    </button>
+                </div>
+            </form>
+
+            <h6 class="fw-bold text-white mb-2">Response Output</h6>
+            <div class="flex-grow-1 position-relative" style="min-height: 200px;">
+                <pre class="code-pre h-100 rounded-3" style="background-color: #0b0c11; border: 1px solid var(--card-border); max-height: 400px;"><code id="jsonResponse">// Execute API request to populate...</code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const sandboxDropzone = document.getElementById('sandboxDropzone');
+    const sandboxFileInput = document.getElementById('sandboxFileInput');
+    const sandboxPreviewBox = document.getElementById('sandboxPreviewBox');
+    const sandboxPreviewImg = document.getElementById('sandboxPreviewImg');
+    const sandboxPreviewFilename = document.getElementById('sandboxPreviewFilename');
+    const sandboxSubmitBtn = document.getElementById('sandboxSubmitBtn');
+    const jsonResponse = document.getElementById('jsonResponse');
+
+    // Drag and drop mechanics
+    ['dragenter', 'dragover'].forEach(eventName => {
+        sandboxDropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            sandboxDropzone.style.borderColor = "var(--accent-color)";
+            sandboxDropzone.style.background = "rgba(139, 92, 246, 0.05)";
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        sandboxDropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            sandboxDropzone.style.borderColor = "rgba(255, 255, 255, 0.15)";
+            sandboxDropzone.style.background = "rgba(255, 255, 255, 0.01)";
+        }, false);
+    });
+
+    sandboxDropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            sandboxFileInput.files = files;
+            loadSandboxFile(sandboxFileInput);
+        }
+    });
+
+    function loadSandboxFile(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                sandboxPreviewImg.src = e.target.result;
+                sandboxPreviewBox.style.display = 'block';
+                sandboxPreviewFilename.innerText = file.name + ' (' + formatBytes(file.size) + ')';
+                sandboxSubmitBtn.disabled = false;
+            }
+            
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    function executeApiTest(e) {
+        e.preventDefault();
+        if (!sandboxFileInput.files[0]) return;
+
+        jsonResponse.innerHTML = `<span class="text-muted">// Processing API request pipeline...</span>`;
+        sandboxSubmitBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append("file", sandboxFileInput.files[0]);
+
+        fetch("/api/predict", {
+            method: "POST",
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            jsonResponse.innerHTML = syntaxHighlight(JSON.stringify(data, null, 4));
+            sandboxSubmitBtn.disabled = false;
+        })
+        .catch(err => {
+            jsonResponse.innerHTML = `<span class="text-danger">// Connection error: ${err.message}</span>`;
+            sandboxSubmitBtn.disabled = false;
+        });
+    }
+
+    // Helper to highlight JSON syntax elegantly
+    function syntaxHighlight(json) {
+        json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g, function (match) {
+            let cls = 'json-number';
+            if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                    cls = 'json-key';
+                } else {
+                    cls = 'json-string';
+                }
+            } else if (/true|false/.test(match)) {
+                cls = 'json-boolean';
+            } else if (/null/.test(match)) {
+                cls = 'json-null';
+            }
+            return '<span class="' + cls + '">' + match + '</span>';
+        });
+    }
+
+    // Clipboard Copy Function
+    function copyCode(elementId) {
+        const text = document.getElementById(elementId).innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = event.currentTarget;
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-check me-1 text-success"></i>Copied!`;
+            setTimeout(() => {
+                btn.innerHTML = originalContent;
+            }, 2000);
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,599 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .sim-panel {
+        background: rgba(15, 17, 28, 0.4);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 1.5rem;
+    }
+    .console-log {
+        background-color: #0b0c11;
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 0.8rem;
+        color: #10b981;
+        height: 180px;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+    .console-entry {
+        margin-bottom: 4px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        padding-bottom: 2px;
+    }
+    .slider-custom {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.1);
+        outline: none;
+        transition: background 0.3s;
+    }
+    .slider-custom::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--primary-color);
+        cursor: pointer;
+        box-shadow: 0 0 10px var(--primary-color);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 text-center">
+        <h1 class="display-5 fw-bold gradient-text mb-2">Automated Conveyor Sorting Simulator</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 700px;">
+            Simulates a computer vision-guided industrial sorting line. Produce items move on a conveyor belt, undergo AI scan assessment, and are sorted in real time.
+        </p>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Total Scanned</div>
+                <div class="stat-val text-white" id="simTotal">0</div>
+            </div>
+            <div class="stat-icon-wrapper bg-primary bg-opacity-10 text-primary">
+                <i class="fa-solid fa-conveyor-belt"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Accepted (Fresh)</div>
+                <div class="stat-val text-success" id="simFresh">0</div>
+            </div>
+            <div class="stat-icon-wrapper bg-success bg-opacity-10 text-success">
+                <i class="fa-solid fa-check"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Rejected (Rotten)</div>
+                <div class="stat-val text-danger" id="simRotten">0</div>
+            </div>
+            <div class="stat-icon-wrapper bg-danger bg-opacity-10 text-danger">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Defect Rate</div>
+                <div class="stat-val text-warning" id="simDefectRate">0.00%</div>
+            </div>
+            <div class="stat-icon-wrapper bg-warning bg-opacity-10 text-warning">
+                <i class="fa-solid fa-percent"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Center Column: Conveyor Belt Canvas -->
+    <div class="col-lg-8 mb-4">
+        <div class="glass-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3 px-2">
+                <h5 class="fw-bold text-white mb-0"><i class="fa-solid fa-circle-play me-2 text-primary"></i>Live Sorting Feed</h5>
+                <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-20 px-3 py-1">
+                    <span class="pulse-dot pulse-online"></span>Camera Feed Active
+                </span>
+            </div>
+            
+            <!-- Canvas container for responsive scaling -->
+            <div class="position-relative bg-dark rounded-3 overflow-hidden border border-secondary border-opacity-10" style="aspect-ratio: 16/9; width: 100%;">
+                <canvas id="conveyorCanvas" style="position: absolute; top:0; left:0; width:100%; height:100%;"></canvas>
+            </div>
+            
+            <!-- Simulation Controllers -->
+            <div class="row g-3 mt-3">
+                <div class="col-md-6 d-flex gap-2">
+                    <button class="btn btn-primary-custom flex-grow-1" id="btnPause" onclick="togglePlayPause()">
+                        <i class="fa-solid fa-pause me-1"></i>Pause Simulation
+                    </button>
+                    <button class="btn btn-secondary-custom" onclick="resetSimulator()">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+                <div class="col-md-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="text-secondary small">Belt Speed</label>
+                        <span class="text-white small" id="lblSpeed">1.0x</span>
+                    </div>
+                    <input type="range" class="slider-custom" id="valSpeed" min="0.5" max="2.5" step="0.1" value="1.0" oninput="changeSpeed(this.value)">
+                </div>
+                <div class="col-md-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="text-secondary small">Spawn Rate</label>
+                        <span class="text-white small" id="lblSpawn">2.5s</span>
+                    </div>
+                    <input type="range" class="slider-custom" id="valSpawn" min="1.5" max="5.0" step="0.5" value="2.5" oninput="changeSpawnRate(this.value)">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Control Console & Event Logs -->
+    <div class="col-lg-4 mb-4">
+        <div class="glass-card d-flex flex-column h-100">
+            <h5 class="fw-bold text-white mb-3"><i class="fa-solid fa-sliders me-2 text-accent"></i>Manual Spawners</h5>
+            
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                <button class="btn btn-outline-success btn-sm rounded-pill flex-grow-1 py-2" onclick="manualSpawn('apple', 'Fresh')">
+                    <i class="fa-solid fa-apple-whole me-1"></i>+ Fresh Apple
+                </button>
+                <button class="btn btn-outline-danger btn-sm rounded-pill flex-grow-1 py-2" onclick="manualSpawn('apple', 'Rotten')">
+                    <i class="fa-solid fa-apple-whole me-1"></i>+ Rotten Apple
+                </button>
+                <button class="btn btn-outline-success btn-sm rounded-pill flex-grow-1 py-2" onclick="manualSpawn('orange', 'Fresh')">
+                    <i class="fa-solid fa-circle-info me-1"></i>+ Fresh Orange
+                </button>
+                <button class="btn btn-outline-danger btn-sm rounded-pill flex-grow-1 py-2" onclick="manualSpawn('orange', 'Rotten')">
+                    <i class="fa-solid fa-circle-info me-1"></i>+ Rotten Orange
+                </button>
+            </div>
+
+            <h5 class="fw-bold text-white mb-2"><i class="fa-solid fa-terminal me-2 text-success"></i>Scanner Event Log</h5>
+            <div class="console-log flex-grow-1" id="consoleLog">
+                <div class="console-entry text-muted">// Conveyor sorting line initialized...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const canvas = document.getElementById('conveyorCanvas');
+    const ctx = canvas.getContext('2d');
+    const consoleLog = document.getElementById('consoleLog');
+
+    // Stats variables
+    let totalScanned = 0;
+    let acceptedFresh = 0;
+    let rejectedRotten = 0;
+
+    // Animation Config
+    let isPlaying = true;
+    let beltSpeed = 2.0;       // Pixels per frame at 1.0x
+    let baseSpeedMultiplier = 1.0;
+    let spawnRateSeconds = 2.5;
+    let lastSpawnTime = 0;
+    let animationFrameId = null;
+
+    // Simulation Dimensions
+    const targetWidth = 1280;
+    const targetHeight = 720;
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    // Conveyor Coordinate Paths
+    const conveyorY = 320;
+    const conveyorHeight = 60;
+    const scannerX = 640;      // Middle of the belt
+    const sorterX = 960;       // Position of pneumatic actuator
+    
+    // Fruit state collection
+    let fruitsList = [];
+
+    // Pneumatic Arm state
+    let pneumaticArmTimer = 0;
+    let pneumaticArmActive = false;
+
+    // Classes / Types list
+    const fruitTypes = ['apple', 'banana', 'orange'];
+    const fruitQualities = ['Fresh', 'Rotten'];
+
+    // Helper: Print log
+    function logEvent(message, type = 'info') {
+        const timeStr = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'console-entry';
+        
+        let colorClass = 'text-info';
+        if (type === 'success') colorClass = 'text-success';
+        if (type === 'danger') colorClass = 'text-danger';
+        if (type === 'warning') colorClass = 'text-warning';
+        
+        entry.innerHTML = `<span class="text-muted">[${timeStr}]</span> <span class="${colorClass}">${message}</span>`;
+        consoleLog.appendChild(entry);
+        consoleLog.scrollTop = consoleLog.scrollHeight;
+    }
+
+    // Fruit Class
+    class Fruit {
+        constructor(type, quality, x = -100) {
+            this.id = 'sim_fr_' + Math.random().toString(36).substr(2, 9);
+            this.type = type; // apple, banana, orange
+            this.quality = quality; // Fresh, Rotten
+            this.x = x;
+            this.y = conveyorY - 15;
+            this.radius = 45;
+            this.speed = beltSpeed * baseSpeedMultiplier;
+            this.state = 'moving'; // moving, scanning, sorted_accept, sorted_reject
+            
+            // Randomized structural appearance
+            this.scale = 0.85 + Math.random() * 0.15;
+            this.angle = Math.random() * Math.PI * 2;
+            this.rotationSpeed = (Math.random() - 0.5) * 0.02;
+            
+            // Pre-predict variables
+            this.scanned = false;
+            this.confidence = 0.70 + Math.random() * 0.28;
+            this.scanStartTime = 0;
+        }
+
+        update() {
+            this.speed = beltSpeed * baseSpeedMultiplier;
+            
+            if (this.state === 'moving' || this.state === 'scanning') {
+                this.x += this.speed;
+                this.angle += this.rotationSpeed;
+                
+                // Trigger scanner
+                if (!this.scanned && this.x >= scannerX - 10 && this.x <= scannerX + 30) {
+                    this.state = 'scanning';
+                    this.scanned = true;
+                    this.triggerScan();
+                }
+                
+                // Trigger sorter
+                if (this.x >= sorterX - 15 && this.x <= sorterX + 15) {
+                    if (this.quality === 'Rotten') {
+                        this.state = 'sorted_reject';
+                        triggerPneumaticArm();
+                    } else {
+                        this.state = 'sorted_accept';
+                    }
+                }
+            } else if (this.state === 'sorted_accept') {
+                // Keep moving straight off the belt
+                this.x += this.speed;
+                this.angle += this.rotationSpeed;
+            } else if (this.state === 'sorted_reject') {
+                // Divert downwards into rejection bin
+                this.x += this.speed * 0.3;
+                this.y += 8; // Drop fast
+                this.angle += 0.05;
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+            ctx.scale(this.scale, this.scale);
+
+            // Base color selection
+            let baseColor, spotColor;
+            if (this.type === 'apple') {
+                baseColor = this.quality === 'Fresh' ? '#ef4444' : '#6b4c35'; // Red vs Rotten Brownish
+                spotColor = this.quality === 'Fresh' ? '#b91c1c' : '#452b1b';
+            } else if (this.type === 'banana') {
+                baseColor = this.quality === 'Fresh' ? '#facc15' : '#856214'; // Yellow vs Rotten Brown
+                spotColor = this.quality === 'Fresh' ? '#eab308' : '#573d09';
+            } else {
+                baseColor = this.quality === 'Fresh' ? '#f97316' : '#995a1c'; // Orange vs Rotten Brown
+                spotColor = this.quality === 'Fresh' ? '#ea580c' : '#663b0e';
+            }
+
+            // Draw Fruit Shape
+            ctx.beginPath();
+            if (this.type === 'apple') {
+                // Hearty apple shape
+                ctx.arc(-10, 0, this.radius - 5, 0, Math.PI * 2);
+                ctx.arc(10, 0, this.radius - 5, 0, Math.PI * 2);
+                ctx.arc(0, 10, this.radius - 8, 0, Math.PI * 2);
+            } else if (this.type === 'banana') {
+                // Crescent banana
+                ctx.arc(0, 0, this.radius - 8, 0, Math.PI, true);
+                ctx.lineWidth = 15;
+                ctx.strokeStyle = baseColor;
+                ctx.stroke();
+            } else {
+                // Orange circle
+                ctx.arc(0, 0, this.radius - 3, 0, Math.PI * 2);
+            }
+
+            if (this.type !== 'banana') {
+                ctx.fillStyle = baseColor;
+                ctx.fill();
+                
+                // Add texture spots for Rotten
+                if (this.quality === 'Rotten') {
+                    ctx.fillStyle = '#22150c';
+                    ctx.beginPath();
+                    ctx.arc(-15, -5, 6, 0, Math.PI * 2);
+                    ctx.arc(15, 10, 8, 0, Math.PI * 2);
+                    ctx.arc(0, -18, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Draw stems & leaves for apples/oranges
+            if (this.type === 'apple' || this.type === 'orange') {
+                // Stem
+                ctx.beginPath();
+                ctx.moveTo(0, -this.radius + 8);
+                ctx.quadraticCurveTo(8, -this.radius, 10, -this.radius - 12);
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Leaf (Apple only)
+                if (this.type === 'apple') {
+                    ctx.beginPath();
+                    ctx.ellipse(10, -this.radius - 5, 12, 6, Math.PI / 4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#22c55e';
+                    ctx.fill();
+                }
+            }
+
+            // Draw bounding box if in scanning phase
+            if (this.state === 'scanning') {
+                ctx.restore();
+                ctx.save();
+                
+                // Highlight yellow scanning bounding box
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x - this.radius - 10, this.y - this.radius - 10, (this.radius + 10) * 2, (this.radius + 10) * 2);
+                
+                // Overlay text
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText('INSPECTING...', this.x - this.radius, this.y - this.radius - 15);
+            }
+
+            ctx.restore();
+        }
+
+        triggerScan() {
+            // Trigger AJAX request to database simulator to log the prediction
+            // and fetch recommendations dynamically
+            const payload = new FormData();
+            // Generate a temporary file input using mock blob or request simulated scan endpoint
+            fetch(`/api/simulate-scan?fruit=${this.type}&quality=${this.quality}&confidence=${this.confidence}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        this.state = 'moving'; // Continue movement
+                        
+                        totalScanned++;
+                        if (this.quality === 'Fresh') {
+                            acceptedFresh++;
+                            logEvent(`AI CLASSIFICATION: Fresh ${this.type} (Confidence: ${(this.confidence * 100).toFixed(1)}%). APPROVED.`, 'success');
+                        } else {
+                            rejectedRotten++;
+                            logEvent(`AI CLASSIFICATION: Rotten ${this.type} (Confidence: ${(this.confidence * 100).toFixed(1)}%). REJECT DETECTED.`, 'danger');
+                        }
+                        
+                        updateCounters();
+                    }
+                })
+                .catch(err => {
+                    // Fallback locally if network fails
+                    totalScanned++;
+                    if (this.quality === 'Fresh') acceptedFresh++;
+                    else rejectedRotten++;
+                    updateCounters();
+                });
+        }
+    }
+
+    // Trigger pneumatic arm animation
+    function triggerPneumaticArm() {
+        pneumaticArmActive = true;
+        pneumaticArmTimer = 8; // Frames to extend and retract
+    }
+
+    // Spawn fruit
+    function spawnFruit(type = null, quality = null) {
+        const t = type || fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+        const q = quality || (Math.random() < 0.35 ? 'Rotten' : 'Fresh'); // 35% default defect rate
+        fruitsList.push(new Fruit(t, q));
+    }
+
+    function manualSpawn(type, quality) {
+        spawnFruit(type, quality);
+        logEvent(`[Manual Override] Spawning ${quality} ${type} onto conveyor...`, 'warning');
+    }
+
+    function updateCounters() {
+        document.getElementById('simTotal').innerText = totalScanned;
+        document.getElementById('simFresh').innerText = acceptedFresh;
+        document.getElementById('simRotten').innerText = rejectedRotten;
+        
+        const rate = totalScanned > 0 ? (rejectedRotten / totalScanned) * 100 : 0.0;
+        document.getElementById('simDefectRate').innerText = `${rate.toFixed(2)}%`;
+    }
+
+    // Main Draw Function (60fps)
+    function draw() {
+        if (!isPlaying) return;
+
+        // Clear canvas
+        ctx.fillStyle = '#0f111a';
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+
+        // Draw Ambient grid background
+        ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < targetWidth; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, targetHeight); ctx.stroke();
+        }
+        for (let y = 0; y < targetHeight; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(targetWidth, y); ctx.stroke();
+        }
+
+        // Draw Bins / Chutes
+        // Accept Container (End of line)
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+        ctx.fillRect(1120, 260, 160, 200);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(1120, 260, 160, 200);
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('APPROVED (FRESH)', 1130, 290);
+
+        // Reject Container (Below pneumatic piston)
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+        ctx.fillRect(880, 500, 180, 220);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(880, 500, 180, 220);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('REJECT BIN (ROTTEN)', 895, 530);
+
+        // Draw Conveyor belt structures
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, conveyorY + 30, 1120, 20); // Belt base support
+        
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, conveyorY + 10, 1120, 20); // The rolling belt
+
+        // Rollers animation (dots moving)
+        ctx.fillStyle = '#475569';
+        const offset = (Date.now() / 15) % 40;
+        for (let rx = -offset; rx < 1120; rx += 40) {
+            ctx.beginPath();
+            ctx.arc(rx, conveyorY + 20, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Draw Scanner Box (Laser Portal)
+        ctx.fillStyle = '#1e1b4b';
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.4)';
+        ctx.lineWidth = 4;
+        ctx.fillRect(scannerX - 60, conveyorY - 140, 120, 220);
+        ctx.strokeRect(scannerX - 60, conveyorY - 140, 120, 220);
+
+        // Scanner Laser overlay line
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+        ctx.lineWidth = 4;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(scannerX, conveyorY - 130);
+        ctx.lineTo(scannerX, conveyorY + 70);
+        ctx.stroke();
+        ctx.shadowBlur = 0; // Reset shadow
+
+        // Scanner sensor light
+        ctx.beginPath();
+        ctx.arc(scannerX, conveyorY - 120, 8, 0, Math.PI*2);
+        ctx.fillStyle = (Date.now() % 500 < 250) ? '#eab308' : '#ef4444'; // Flashing light
+        ctx.fill();
+
+        // Draw Pneumatic Ejector Arm
+        let pistonExtension = 0;
+        if (pneumaticArmActive) {
+            pistonExtension = Math.sin((pneumaticArmTimer / 8) * Math.PI) * 110;
+            pneumaticArmTimer--;
+            if (pneumaticArmTimer <= 0) {
+                pneumaticArmActive = false;
+            }
+        }
+        
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(sorterX - 15, conveyorY - 150, 30, 80); // cylinder housing
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(sorterX - 6, conveyorY - 70, 12, 10 + pistonExtension); // piston rod
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(sorterX - 30, conveyorY - 60 + pistonExtension, 60, 20); // pushing paddle
+
+        // Update & Draw Fruits
+        fruitsList.forEach((fruit, index) => {
+            fruit.update();
+            fruit.draw();
+        });
+
+        // Filter out fruits that went off screen
+        fruitsList = fruitsList.filter(f => f.x < 1300 && f.y < 750);
+
+        // Auto Spawner logic
+        const currentTime = Date.now();
+        if (currentTime - lastSpawnTime > spawnRateSeconds * 1000) {
+            spawnFruit();
+            lastSpawnTime = currentTime;
+        }
+
+        animationFrameId = requestAnimationFrame(draw);
+    }
+
+    function togglePlayPause() {
+        isPlaying = !isPlaying;
+        const btn = document.getElementById('btnPause');
+        if (isPlaying) {
+            btn.innerHTML = `<i class="fa-solid fa-pause me-1"></i>Pause Simulation`;
+            btn.className = 'btn btn-primary-custom flex-grow-1';
+            lastSpawnTime = Date.now();
+            draw();
+        } else {
+            btn.innerHTML = `<i class="fa-solid fa-play me-1"></i>Resume Simulation`;
+            btn.className = 'btn btn-success flex-grow-1';
+            cancelAnimationFrame(animationFrameId);
+        }
+    }
+
+    function resetSimulator() {
+        fruitsList = [];
+        totalScanned = 0;
+        acceptedFresh = 0;
+        rejectedRotten = 0;
+        updateCounters();
+        logEvent('Simulation queue reset.', 'warning');
+    }
+
+    function changeSpeed(val) {
+        baseSpeedMultiplier = parseFloat(val);
+        document.getElementById('lblSpeed').innerText = val + 'x';
+    }
+
+    function changeSpawnRate(val) {
+        spawnRateSeconds = parseFloat(val);
+        document.getElementById('lblSpawn').innerText = val + 's';
+    }
+
+    // Startup
+    lastSpawnTime = Date.now();
+    draw();
+    logEvent('Pneumatic conveyor systems online. Automatic spawn active.', 'success');
+</script>
+{% endblock %}

@@ -1,0 +1,413 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .batch-stat-card {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        padding: 1.25rem;
+        text-align: center;
+    }
+    .batch-stat-val {
+        font-size: 1.6rem;
+        font-weight: 700;
+    }
+    .batch-stat-lbl {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        margin-top: 4px;
+    }
+    .batch-dropzone {
+        border: 2px dashed rgba(255, 255, 255, 0.15);
+        border-radius: 16px;
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.01);
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .batch-dropzone:hover {
+        border-color: var(--primary-color);
+        background: rgba(59, 130, 246, 0.03);
+    }
+    .batch-table-container {
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        overflow: hidden;
+        margin-top: 1.5rem;
+    }
+    .status-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.6rem;
+        border-radius: 30px;
+        font-weight: 600;
+    }
+    .status-pending {
+        background-color: rgba(245, 158, 11, 0.1);
+        color: var(--warning-color);
+        border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+    .status-processing {
+        background-color: rgba(59, 130, 246, 0.1);
+        color: var(--primary-color);
+        border: 1px solid rgba(59, 130, 246, 0.2);
+        animation: blink 1.5s infinite;
+    }
+    .status-success {
+        background-color: rgba(16, 185, 129, 0.1);
+        color: var(--success-color);
+        border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .status-failed {
+        background-color: rgba(239, 68, 68, 0.1);
+        color: var(--danger-color);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    @keyframes blink {
+        0% { opacity: 0.6; }
+        50% { opacity: 1; }
+        100% { opacity: 0.6; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 text-center">
+        <h1 class="display-5 fw-bold gradient-text mb-3">Batch Quality Assessment</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 700px;">
+            Industrial operations portal. Upload multiple images of produce concurrently to inspect defect rates, compile reports, and export shipping manifests.
+        </p>
+    </div>
+</div>
+
+<!-- Stats Row (Visible during/after upload) -->
+<div class="row g-3 mb-4 d-none" id="statsRow">
+    <div class="col-6 col-md-3">
+        <div class="batch-stat-card">
+            <div class="batch-stat-val text-white" id="statTotal">0</div>
+            <div class="batch-stat-lbl">Total Uploaded</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="batch-stat-card">
+            <div class="batch-stat-val text-info" id="statProcessed">0</div>
+            <div class="batch-stat-lbl">Processed</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="batch-stat-card">
+            <div class="batch-stat-val text-success" id="statFresh">0</div>
+            <div class="batch-stat-lbl">Approved (Fresh)</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="batch-stat-card">
+            <div class="batch-stat-val text-danger" id="statDefect">0</div>
+            <div class="batch-stat-lbl">Rejected (Defective)</div>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="glass-card">
+            <!-- Dropzone -->
+            <div class="batch-dropzone" id="batchDropzone" onclick="document.getElementById('batchFileInput').click()">
+                <div class="upload-icon" style="font-size: 2.5rem;">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <h5 class="fw-bold text-white mb-1">Drag & Drop Batch Images</h5>
+                <p class="text-secondary small mb-3">Select folder or drag multiple JPG/PNG image files</p>
+                <span class="text-muted small">Runs automated parallel pipeline classification</span>
+                
+                <input type="file" id="batchFileInput" multiple accept=".png, .jpg, .jpeg" style="display: none;" onchange="handleBatchFiles(this.files)">
+            </div>
+
+            <!-- Actions Panel (Hidden until files added) -->
+            <div class="d-flex justify-content-between align-items-center mt-4 d-none" id="batchActionsPanel">
+                <h5 class="fw-bold text-white mb-0" id="queueTitle">Upload Queue</h5>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-secondary-custom btn-sm" onclick="clearQueue()">
+                        <i class="fa-solid fa-trash me-1"></i>Clear Queue
+                    </button>
+                    <button class="btn btn-primary-custom btn-sm" id="processBtn" onclick="processBatchQueue()">
+                        <i class="fa-solid fa-play me-1"></i>Start Processing
+                    </button>
+                    <button class="btn btn-success btn-sm d-none" id="exportBtn" onclick="exportBatchCsv()" style="background-color: var(--success-color); border: none; border-radius: 12px; padding: 0.5rem 1.2rem;">
+                        <i class="fa-solid fa-file-csv me-1"></i>Export Manifest
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table of uploads -->
+            <div class="batch-table-container d-none" id="queueTableContainer">
+                <table class="table table-dark table-borderless table-custom w-100">
+                    <thead>
+                        <tr>
+                            <th>File Name</th>
+                            <th>Size</th>
+                            <th>Status</th>
+                            <th>Neural Output</th>
+                            <th>Confidence</th>
+                            <th>Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchTableBody">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const dropzone = document.getElementById('batchDropzone');
+    const fileInput = document.getElementById('batchFileInput');
+    const statsRow = document.getElementById('statsRow');
+    const actionsPanel = document.getElementById('batchActionsPanel');
+    const tableContainer = document.getElementById('queueTableContainer');
+    const tableBody = document.getElementById('batchTableBody');
+    const processBtn = document.getElementById('processBtn');
+    const exportBtn = document.getElementById('exportBtn');
+
+    // Counters
+    let fileQueue = [];
+    let activeIndex = 0;
+    let totalFiles = 0;
+    let processedCount = 0;
+    let freshCount = 0;
+    let rottenCount = 0;
+
+    // Drag and Drop Event Listeners
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = "var(--primary-color)";
+            dropzone.style.background = "rgba(59, 130, 246, 0.05)";
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = "rgba(255, 255, 255, 0.15)";
+            dropzone.style.background = "rgba(255, 255, 255, 0.01)";
+        }, false);
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            handleBatchFiles(files);
+        }
+    });
+
+    function handleBatchFiles(files) {
+        if (files.length === 0) return;
+        
+        // Show components
+        statsRow.classList.remove('d-none');
+        actionsPanel.classList.remove('d-none');
+        tableContainer.classList.remove('d-none');
+        
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const fileId = 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            
+            const fileObj = {
+                id: fileId,
+                file: file,
+                status: 'pending',
+                result: null
+            };
+            
+            fileQueue.push(fileObj);
+            
+            // Add row to table
+            const row = document.createElement('tr');
+            row.id = fileId;
+            row.innerHTML = `
+                <td class="text-white fw-semibold">${file.name}</td>
+                <td class="text-secondary">${formatBytes(file.size)}</td>
+                <td><span class="status-badge status-pending" id="status_${fileId}">Pending</span></td>
+                <td class="text-secondary font-monospace" id="output_${fileId}">--</td>
+                <td style="min-width: 120px;">
+                    <div class="progress-custom-bg" id="progress_wrapper_${fileId}">
+                        <div class="progress-custom-fill bg-primary" id="progress_${fileId}" style="width: 0%;"></div>
+                    </div>
+                </td>
+                <td class="text-secondary" id="time_${fileId}">--</td>
+                <td id="action_${fileId}">--</td>
+            `;
+            tableBody.appendChild(row);
+        }
+
+        totalFiles = fileQueue.length;
+        updateStats();
+        
+        // Reset file input value so same files can be selected again
+        fileInput.value = '';
+    }
+
+    function clearQueue() {
+        fileQueue = [];
+        activeIndex = 0;
+        totalFiles = 0;
+        processedCount = 0;
+        freshCount = 0;
+        rottenCount = 0;
+        tableBody.innerHTML = '';
+        statsRow.classList.add('d-none');
+        actionsPanel.classList.add('d-none');
+        tableContainer.classList.add('d-none');
+        exportBtn.classList.add('d-none');
+        processBtn.classList.remove('d-none');
+    }
+
+    function updateStats() {
+        document.getElementById('statTotal').innerText = totalFiles;
+        document.getElementById('statProcessed').innerText = processedCount;
+        document.getElementById('statFresh').innerText = freshCount;
+        document.getElementById('statDefect').innerText = rottenCount;
+    }
+
+    function processBatchQueue() {
+        processBtn.classList.add('d-none');
+        processNext();
+    }
+
+    function processNext() {
+        // Find first pending item
+        const pendingItem = fileQueue.find(item => item.status === 'pending');
+        
+        if (!pendingItem) {
+            // Done processing all items!
+            if (fileQueue.length > 0) {
+                exportBtn.classList.remove('d-none');
+            }
+            return;
+        }
+
+        const id = pendingItem.id;
+        pendingItem.status = 'processing';
+        
+        // Update badge UI
+        const badge = document.getElementById(`status_${id}`);
+        badge.className = 'status-badge status-processing';
+        badge.innerText = 'Processing';
+
+        // Prepare request
+        const formData = new FormData();
+        formData.append('file', pendingItem.file);
+
+        fetch('/api/predict', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            processedCount++;
+            
+            if (data.success) {
+                pendingItem.status = 'success';
+                pendingItem.result = data;
+                
+                badge.className = 'status-badge status-success';
+                badge.innerText = 'Success';
+                
+                // Color mapping
+                const qualityColor = data.quality === 'Fresh' ? 'text-success' : 'text-danger';
+                document.getElementById(`output_${id}`).innerHTML = `
+                    <span class="${qualityColor} fw-bold">${data.quality}</span> ${data.fruit_name}
+                `;
+                
+                // Update Progress bar
+                const confPct = (data.confidence * 100).toFixed(1);
+                const fillBar = document.getElementById(`progress_${id}`);
+                fillBar.style.width = `${confPct}%`;
+                
+                if (data.quality === 'Fresh') {
+                    fillBar.className = 'progress-custom-fill bg-success';
+                    freshCount++;
+                } else {
+                    fillBar.className = 'progress-custom-fill bg-danger';
+                    rottenCount++;
+                }
+                
+                document.getElementById(`time_${id}`).innerText = `${data.prediction_time.toFixed(3)}s`;
+                document.getElementById(`action_${id}`).innerHTML = `
+                    <a href="/report/${data.report_id}" target="_blank" class="btn btn-outline-info btn-sm rounded-pill py-0 px-2" style="font-size: 0.75rem;">
+                        <i class="fa-solid fa-file-lines"></i> Report
+                    </a>
+                `;
+            } else {
+                pendingItem.status = 'failed';
+                badge.className = 'status-badge status-failed';
+                badge.innerText = 'Failed';
+                document.getElementById(`output_${id}`).innerText = data.error || 'Server Error';
+            }
+            
+            updateStats();
+            // Process next item immediately
+            processNext();
+        })
+        .catch(err => {
+            processedCount++;
+            pendingItem.status = 'failed';
+            badge.className = 'status-badge status-failed';
+            badge.innerText = 'Failed';
+            document.getElementById(`output_${id}`).innerText = 'Network Error';
+            updateStats();
+            // Process next item immediately
+            processNext();
+        });
+    }
+
+    function exportBatchCsv() {
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "Filename,Produce Type,Quality,Confidence,Scan Duration (s),Resolution,Size,Recommendation\n";
+        
+        fileQueue.forEach(item => {
+            if (item.status === 'success' && item.result) {
+                const r = item.result;
+                const row = [
+                    item.file.name,
+                    r.fruit_name,
+                    r.quality,
+                    `${(r.confidence * 100).toFixed(2)}%`,
+                    r.prediction_time.toFixed(4),
+                    r.resolution,
+                    r.file_size,
+                    `"${r.recommendation.replace(/"/g, '""')}"`
+                ].join(",");
+                csvContent += row + "\n";
+            }
+        });
+        
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `producevision_batch_${Date.now()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+</script>
+{% endblock %}

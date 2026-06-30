@@ -1,0 +1,238 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 py-4">
+    <div class="col-12">
+        <h2 class="fw-bold text-white mb-2"><i class="fa-solid fa-chart-line me-2"></i>Analytics Dashboard</h2>
+        <p class="text-secondary small">Real-time deep learning classification statistics and audit counts.</p>
+    </div>
+    
+    <!-- 4 Stats Cards -->
+    <div class="col-md-6 col-lg-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Processed</div>
+                <div class="stat-val">{{ stats.total_processed }}</div>
+            </div>
+            <div class="stat-icon-wrapper bg-primary bg-opacity-15 text-primary">
+                <i class="fa-solid fa-images"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 col-lg-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Fresh / Good</div>
+                <div class="stat-val text-success">{{ stats.fresh_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper bg-success bg-opacity-15 text-success">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 col-lg-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Rotten / Bad</div>
+                <div class="stat-val text-danger">{{ stats.rotten_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper bg-danger bg-opacity-15 text-danger">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 col-lg-3">
+        <div class="dashboard-stat-card">
+            <div>
+                <div class="stat-lbl">Avg Confidence</div>
+                <div class="stat-val text-info">{{ stats.avg_confidence }}%</div>
+            </div>
+            <div class="stat-icon-wrapper bg-info bg-opacity-15 text-info">
+                <i class="fa-solid fa-circle-nodes"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="col-lg-7">
+        <div class="glass-card">
+            <h5 class="fw-bold text-white mb-4"><i class="fa-solid fa-chart-area me-2"></i>Assessment Velocity (Last 7 Days)</h5>
+            <div style="position: relative; height:280px; width:100%">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-5">
+        <div class="glass-card">
+            <h5 class="fw-bold text-white mb-4"><i class="fa-solid fa-chart-pie me-2"></i>Quality Distribution</h5>
+            <div style="position: relative; height:280px; width:100%">
+                <canvas id="qualityChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="glass-card">
+            <h5 class="fw-bold text-white mb-4"><i class="fa-solid fa-chart-bar me-2"></i>Produce Type Distribution</h5>
+            <div style="position: relative; height:260px; width:100%">
+                <canvas id="produceChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Side: Recent Predictions Table -->
+    <div class="col-lg-6">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold text-white mb-0"><i class="fa-solid fa-history me-2"></i>Recent Assessments</h5>
+                <a href="{{ url_for('history') }}" class="btn btn-secondary-custom btn-sm py-1 px-3">View All</a>
+            </div>
+            
+            <div class="table-responsive-custom">
+                <table class="table table-custom text-center align-middle">
+                    <thead>
+                        <tr>
+                            <th>Produce</th>
+                            <th>Quality</th>
+                            <th>Confidence</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in stats.recent_predictions %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ r.fruit_name }}</td>
+                                <td>
+                                    {% if r.quality == 'Fresh' %}
+                                        <span class="badge bg-success bg-opacity-15 text-success border border-success border-opacity-25 small">Fresh</span>
+                                    {% else %}
+                                        <span class="badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-25 small">Rotten</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">{{ (r.confidence * 100)|round(2) }}%</td>
+                                <td>
+                                    <a href="{{ url_for('report', report_id=r.id) }}" class="btn btn-primary-custom btn-sm py-1 px-3" style="font-size: 0.8rem;">Open</a>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="4" class="text-secondary small py-4">No prediction records available. Upload photos to start analytics.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Configuration options common to charts
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#94a3b8',
+                    font: { family: 'Outfit', size: 12 }
+                }
+            }
+        }
+    };
+
+    // 1. Quality Distribution Doughnut Chart
+    const qualityCtx = document.getElementById('qualityChart').getContext('2d');
+    new Chart(qualityCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Fresh / Good', 'Rotten / Bad'],
+            datasets: [{
+                data: {{ stats.quality_data | tojson }},
+                backgroundColor: ['#10b981', '#ef4444'],
+                borderColor: '#121420',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            ...chartOptions,
+            cutout: '65%'
+        }
+    });
+
+    // 2. Timeline Line Chart
+    const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+    new Chart(timelineCtx, {
+        type: 'line',
+        data: {
+            labels: {{ stats.timeline_labels | tojson }},
+            datasets: [{
+                label: 'Assessments Processed',
+                data: {{ stats.timeline_data | tojson }},
+                backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                borderColor: '#3b82f6',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            ...chartOptions,
+            scales: {
+                x: {
+                    ticks: { color: '#94a3b8', font: { family: 'Outfit' } },
+                    grid: { color: 'rgba(255,255,255,0.03)' }
+                },
+                y: {
+                    ticks: { color: '#94a3b8', font: { family: 'Outfit' }, stepSize: 1 },
+                    grid: { color: 'rgba(255,255,255,0.03)' },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    // 3. Produce Type Bar Chart
+    const produceCtx = document.getElementById('produceChart').getContext('2d');
+    new Chart(produceCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.fruit_labels | tojson }},
+            datasets: [{
+                label: 'Item Count',
+                data: {{ stats.fruit_data | tojson }},
+                backgroundColor: ['#8b5cf6', '#f59e0b', '#3b82f6', '#ec4899'],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            ...chartOptions,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#94a3b8', font: { family: 'Outfit' } },
+                    grid: { display: false }
+                },
+                y: {
+                    ticks: { color: '#94a3b8', font: { family: 'Outfit' }, stepSize: 1 },
+                    grid: { color: 'rgba(255,255,255,0.03)' },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}
